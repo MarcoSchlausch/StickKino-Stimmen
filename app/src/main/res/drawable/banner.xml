@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="0" android:startColor="#FF06101F" android:endColor="#FF2F7BFF" />
+        </shape>
+    </item>
+    <!-- speech bubble with sound waves -->
+    <item android:gravity="center" android:width="160dp" android:height="90dp">
+        <vector android:width="160dp" android:height="90dp" android:viewportWidth="160" android:viewportHeight="90">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M52,22 h40 a8,8 0 0 1 8,8 v22 a8,8 0 0 1 -8,8 h-24 l-12,10 v-10 h-4 a8,8 0 0 1 -8,-8 v-22 a8,8 0 0 1 8,-8 z" />
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M108,33 q6,8 0,16" />
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M116,27 q11,14 0,28" />
+        </vector>
+    </item>
+</layer-list>
