@@ -42,5 +42,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- StickKino manages the voices from its settings (only apps signed like this one, see Control) -->
+        <provider android:name=".Control" android:authorities="de.stickkino.voice.control" android:exported="true" />
+        <!-- StickKino binds here while reading, so Android keeps the voice alive (see KeepAlive) -->
+        <service android:name=".KeepAlive" android:exported="true" />
     </application>
 </manifest>

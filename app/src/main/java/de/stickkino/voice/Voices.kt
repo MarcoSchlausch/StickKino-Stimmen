@@ -50,6 +50,8 @@ object Voices {
     /** Checked voices: per language women's and men's voices, the freest and clearest first. */
     val CATALOG: List<VoiceInfo> = listOf(
         THORSTEN,
+        // same speaker, about a quarter less computing – for slower devices
+        V("de_DE-thorsten-low", false, 63104653L + 907, "de", 68276L, "CC0"),
         V("de_DE-dii-high", true, 63154727L, "de", 68276L, "CC BY-NC-ND 4.0 (nicht kommerziell)"),
         V("de_DE-kerstin-low", true, 63105416L, "de", 68276L, "CC0"),
         V("de_DE-ramona-low", true, 63105416L, "de", 68276L, "M-AILABS"),

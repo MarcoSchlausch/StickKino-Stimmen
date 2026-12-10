@@ -24,12 +24,13 @@ class PiperTtsService : TextToSpeechService() {
     override fun onCreate() {
         super.onCreate()
         current = prefs().getString("last_lang", "de") ?: "de"
+        Events.add(this, "Sprachausgabe gestartet")
     }
 
     /** Loads [l]'s voice in the background, so the first line does not wait for it (about 10 s). */
     private fun preload(l: String) {
         val v = Voices.forLang(this, l) ?: return
-        Thread({ runCatching { PiperEngine.use(this, v) {} }.onFailure { Log.e(TAG, "load", it) } }, "voice-load").start()
+        Thread({ runCatching { PiperEngine.use(this, v) {} }.onFailure { Log.e(TAG, "load", it); Events.add(this, "${v.id} nicht geladen: ${it.message}") } }, "voice-load").start()
     }
 
     override fun onIsLanguageAvailable(lang: String?, country: String?, variant: String?): Int {
@@ -47,6 +48,8 @@ class PiperTtsService : TextToSpeechService() {
 
     override fun onLoadLanguage(lang: String?, country: String?, variant: String?): Int {
         val r = onIsLanguageAvailable(lang, country, variant)
+        if (r < TextToSpeech.LANG_AVAILABLE) Events.add(this, "Sprache $lang-$country angefragt: keine Stimme installiert")
+        else if (Voices.lang2(lang) != current) Events.add(this, "Sprache $lang-$country angefragt → ${Voices.lang2(lang)?.let { Voices.forLang(this, it)?.id }}")
         // an app chose this language (StickKino does before reading): get its voice ready now
         if (r >= TextToSpeech.LANG_AVAILABLE) Voices.lang2(lang)?.let { setCurrent(it); preload(it) }
         return r
@@ -68,6 +71,9 @@ class PiperTtsService : TextToSpeechService() {
     override fun onLoadVoice(name: String?): Int {
         val v = Voices.byId(name)?.takeIf { Voices.installed(this, it) } ?: return TextToSpeech.ERROR
         Voices.choose(this, v); setCurrent(v.lang)
+        // newer Android chooses a language this way (not via onLoadLanguage): get the voice ready now,
+        // or the first line waits for the loading (on slow devices 10–20 s)
+        if (!PiperEngine.isLoaded(v)) { Events.add(this, "Stimme ${v.id} gewählt – wird vorgeladen"); preload(v.lang) }
         return TextToSpeech.SUCCESS
     }
     override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?) =
@@ -78,7 +84,10 @@ class PiperTtsService : TextToSpeechService() {
         val text = request.charSequenceText?.toString() ?: ""
         val lang = Voices.lang2(request.language) ?: current
         val voice = Voices.forLang(this, lang)
-        if (voice == null) { callback.error(TextToSpeech.ERROR_INVALID_REQUEST); return }
+        if (voice == null) {
+            Events.add(this, "Zeile in ${request.language}-${request.country} abgelehnt: keine Stimme dafür")
+            callback.error(TextToSpeech.ERROR_INVALID_REQUEST); return
+        }
         setCurrent(lang)
         val speed = (request.speechRate / 100f).coerceIn(0.3f, 4f)
         val t0 = System.currentTimeMillis()
@@ -111,8 +120,13 @@ class PiperTtsService : TextToSpeechService() {
                 tts.generateWithCallback(text, 0, speed, sink)
             }
         } catch (e: Throwable) {
-            Log.e(TAG, "synth", e); callback.error(TextToSpeech.ERROR_SYNTHESIS); return
+            Log.e(TAG, "synth", e); Events.add(this, "${voice.id}: Fehler ${e.javaClass.simpleName}: ${e.message}")
+            callback.error(TextToSpeech.ERROR_SYNTHESIS); return
         }
+        val took = System.currentTimeMillis() - t0
+        // only what stands out: slow lines and lines without sound
+        if (!stopped && (samplesOut == 0L && text.isNotBlank() || took > 8000))
+            Events.add(this, "${voice.id}: ${text.length} Zeichen in ${took / 1000.0} s → ${samplesOut * 1000 / rate} ms Ton")
         Log.i(TAG, "${voice.id}: ${text.length} chars → ${samplesOut * 1000 / rate} ms speech, first audio after $firstAudio ms, " +
             "all in ${System.currentTimeMillis() - t0} ms${if (stopped) " (stopped)" else ""}")
         callback.done()

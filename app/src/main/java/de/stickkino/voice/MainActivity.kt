@@ -114,6 +114,10 @@ class MainActivity : Activity() {
                 col.addView(voiceRow(v, listOf(b)))
             }
         }
+        // what happened to this app on this device (memory, why Android ended it) – readable without a computer
+        col.addView(header(tr("Diagnose", "Diagnosis")))
+        col.addView(text(diagnosis(), 14f, MUTED))
+
         col.addView(text(tr("Stimmen kommen aus der Piper-Sammlung (über Hugging Face). „Nicht kommerziell“ heißt: frei für private, kostenlose Nutzung.",
             "Voices come from the Piper collection (via Hugging Face). \"Non-commercial\" means: free for private use at no cost."), 13f, DIM).apply { setPadding(0, dp(18), 0, 0) })
         col.addView(text(NOTICE, 13f, DIM))
@@ -320,6 +324,49 @@ class MainActivity : Activity() {
         runCatching { t.stop() }; t.release()
     }
 
+    // ------------------------------------------------------------------ diagnosis
+
+    private fun diagnosis(): String {
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val b = StringBuilder()
+        b.append("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} · " +
+            android.os.Build.SUPPORTED_ABIS.joinToString(", ") + "\n")
+        b.append(tr("Arbeitsspeicher: ${size(mi.totalMem)} gesamt, ${size(mi.availMem)} frei", "Memory: ${size(mi.totalMem)} total, ${size(mi.availMem)} free") +
+            (if (mi.lowMemory) tr(" – knapp!", " – low!") else "") +
+            tr(" · Grenze je App ${am.largeMemoryClass} MB", " · limit per app ${am.largeMemoryClass} MB") + "\n")
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val exits = runCatching { am.getHistoricalProcessExitReasons(packageName, 0, 6) }.getOrDefault(emptyList())
+            if (exits.isEmpty()) b.append(tr("Keine Beendigungen gespeichert.", "No exits recorded."))
+            else {
+                b.append(tr("Zuletzt beendet:", "Last ended:"))
+                val fmt = java.text.SimpleDateFormat("dd.MM. HH:mm:ss", ui)
+                for (e in exits) b.append("\n  ${fmt.format(java.util.Date(e.timestamp))}  ${reason(e.reason)}" +
+                    "  (${e.pss / 1024} MB)" + (e.description?.takeIf { it.isNotBlank() }?.let { " – ${it.take(80)}" } ?: ""))
+            }
+        } else b.append(tr("Beendigungsgründe zeigt Android erst ab Version 11.", "Exit reasons need Android 11 or newer."))
+        val ev = Events.list(this)
+        if (ev.isNotEmpty()) {
+            b.append("\n\n" + tr("Letzte Ereignisse (neueste oben):", "Recent events (newest first):"))
+            for (e in ev.take(20)) b.append("\n  $e")
+        }
+        return b.toString()
+    }
+
+    private fun reason(r: Int) = when (r) {
+        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> tr("Speicher knapp (vom System beendet)", "low memory (ended by the system)")
+        android.app.ApplicationExitInfo.REASON_CRASH -> tr("Absturz", "crash")
+        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> tr("Absturz (Sprachbibliothek)", "crash (speech library)")
+        android.app.ApplicationExitInfo.REASON_ANR -> tr("hing fest", "not responding")
+        android.app.ApplicationExitInfo.REASON_SIGNALED -> tr("vom System beendet", "ended by the system")
+        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> tr("beendet (Update oder manuell)", "ended (update or by hand)")
+        android.app.ApplicationExitInfo.REASON_EXIT_SELF -> tr("selbst beendet", "ended itself")
+        android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> tr("abhängige App beendet", "dependency ended")
+        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> tr("zu viel Rechenlast", "too much resource use")
+        android.app.ApplicationExitInfo.REASON_OTHER -> tr("vom System beendet (sonstiges)", "ended by the system (other)")
+        else -> tr("Grund $r", "reason $r")
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private fun setStatus(s: String) = runOnUiThread { status.text = s }
@@ -363,6 +410,21 @@ class MainActivity : Activity() {
         private val MUTED = 0xFFB8C4D8.toInt()
         private val DIM = 0xFF7F8BA0.toInt()
         private val ACCENT = 0xFF7FB2FF.toInt()
+
+        /** Why Android ended this app, in German (for StickKino's diagnosis). */
+        fun reasonDe(r: Int) = when (r) {
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Speicher knapp (vom System beendet)"
+            android.app.ApplicationExitInfo.REASON_CRASH -> "Absturz"
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Absturz (Sprachbibliothek)"
+            android.app.ApplicationExitInfo.REASON_ANR -> "hing fest"
+            android.app.ApplicationExitInfo.REASON_SIGNALED -> "vom System beendet"
+            android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "beendet (Update oder manuell)"
+            android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "selbst beendet"
+            android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "abhängige App beendet"
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "zu viel Rechenlast"
+            android.app.ApplicationExitInfo.REASON_OTHER -> "vom System beendet (sonstiges)"
+            else -> "Grund $r"
+        }
 
         val SAMPLES = mapOf(
             "de" to "Hallo! Ich bin die Stimme von StickKino. Ich lese dir die Untertitel vor, ganz ohne Internet.",

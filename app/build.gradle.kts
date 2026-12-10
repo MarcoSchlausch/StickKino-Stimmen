@@ -11,15 +11,25 @@ android {
         applicationId = "de.stickkino.voice"
         minSdk = 28          // Fire OS 7 (Android 9)
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
-        ndk { abiFilters += listOf("armeabi-v7a") }   // runs on 32- and 64-bit ARM TVs alike
+        versionCode = 6
+        versionName = "0.2.0"
+        // 32-bit for the Fire TV, 64-bit for newer devices that no longer run 32-bit apps (some Android 14 TVs)
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+    }
+
+    // the app's own key (keys/stickkino.keystore next to the projects, never in git); without it: this Mac's debug key
+    val keyFile = rootProject.file("../keys/stickkino.keystore")
+    signingConfigs {
+        create("stickkino") {
+            storeFile = keyFile
+            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false   // the JNI layer looks up Kotlin classes and fields by name
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keyFile.isFile) "stickkino" else "debug")
         }
     }
     compileOptions {
